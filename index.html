@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1916">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Clock in, log each hour, and send a daily summary. Data stays on this device.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Check-In">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Hourly Check-In</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="./icons/icon.svg" width="36" height="36" alt="">
+      <div>
+        <p class="eyebrow">On this device only</p>
+        <h1>Hourly Check-In</h1>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <time id="header-date" datetime=""></time>
+      <span id="status-pill" class="pill pill-out" aria-live="polite">Clocked out</span>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero card" aria-labelledby="time-label">
+      <label class="field name-field">
+        <span>Your name <span class="optional">(on summaries)</span></span>
+        <input id="employee-name" type="text" maxlength="80" placeholder="e.g. Alex Rivera" autocomplete="name" enterkeyhint="done">
+      </label>
+
+      <p id="time-label" class="sr-only">Total time worked today</p>
+      <p class="total-time" id="total-time" aria-live="polite">0:00:00</p>
+      <p class="total-caption">worked today</p>
+
+      <div class="day-ended" id="day-ended-banner" hidden role="status">
+        <p><strong>Day ended</strong> <span id="day-ended-when"></span>. Nothing was deleted — clock back in to reopen it.</p>
+      </div>
+
+      <button type="button" id="clock-btn" class="clock-btn clock-btn-in">
+        <span class="clock-btn-label">Clock in</span>
+        <span class="clock-btn-sub" id="session-sub">Start your first session</span>
+      </button>
+
+      <div class="countdown-wrap" id="countdown-wrap" hidden>
+        <div class="countdown-row">
+          <span id="countdown-label">Next hourly check-in</span>
+          <strong id="countdown-value">1:00:00</strong>
+        </div>
+        <div class="meter" aria-hidden="true">
+          <div id="countdown-bar" class="meter-bar"></div>
+        </div>
+        <p class="countdown-foot" id="countdown-foot"></p>
+      </div>
+
+      <div class="alert" id="overdue-alert" hidden>
+        <p><strong>Hourly check-in is due.</strong> Log this hour so your summary stays complete.</p>
+        <button type="button" id="open-prompt-btn" class="btn btn-accent">Answer now</button>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button type="button" id="notify-btn" class="btn btn-ghost">Enable hourly alerts</button>
+      <button type="button" id="install-btn" class="btn btn-ghost" hidden>Install app</button>
+      <button type="button" id="end-day-btn" class="btn btn-primary">End day / Send summary</button>
+    </section>
+
+    <p class="ios-hint" id="ios-hint" hidden>On iPhone or iPad, tap <strong>Share → Add to Home Screen</strong> and open it from there. Alerts only fire for installed apps on iOS.</p>
+
+    <section class="card" aria-labelledby="sessions-heading">
+      <div class="section-head">
+        <h2 id="sessions-heading">Today’s sessions</h2>
+        <p class="hint" id="session-count">No sessions yet</p>
+      </div>
+      <ol id="session-list" class="session-list"></ol>
+    </section>
+
+    <section class="card" aria-labelledby="entries-heading">
+      <div class="section-head">
+        <h2 id="entries-heading">Hourly logs</h2>
+        <p class="hint" id="entry-count">None yet — they appear each hour you’re clocked in</p>
+      </div>
+      <ol id="entry-list" class="entry-list"></ol>
+    </section>
+
+    <details class="card settings" id="settings-card">
+      <summary class="settings-summary">
+        <span>Settings &amp; past days</span>
+        <span class="hint" id="history-count">No past days yet</span>
+      </summary>
+
+      <div class="settings-body">
+        <div class="settings-block">
+          <h3>Past days</h3>
+          <p class="hint">Saved on this device. Open one to copy, download, or share its summary.</p>
+          <ol id="history-list" class="history-list"></ol>
+        </div>
+
+        <div class="settings-block">
+          <h3>Alerts</h3>
+          <p class="hint" id="notify-status">The on-screen countdown always works. System alerts need permission.</p>
+          <button type="button" id="notify-btn-2" class="btn btn-ghost">Enable hourly alerts</button>
+          <button type="button" id="test-notify-btn" class="btn btn-ghost">Send a test alert</button>
+        </div>
+
+        <div class="settings-block">
+          <h3>Data</h3>
+          <p class="hint">Everything lives in this browser’s localStorage. Nothing is uploaded.</p>
+          <button type="button" id="export-all-btn" class="btn btn-ghost">Download all days (.txt)</button>
+          <button type="button" id="reset-btn" class="btn btn-ghost danger">Erase everything on this device</button>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <footer class="site-foot">
+    <p>Everything is stored in this browser’s localStorage. Nothing is uploaded.</p>
+    <p>The next check-in has a saved deadline, so an overdue hour fires the moment you reopen the app — even if your phone was locked.</p>
+  </footer>
+
+  <!-- Hourly prompt -->
+  <div id="prompt-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="prompt-title">
+    <div class="modal-backdrop" data-close="prompt"></div>
+    <div class="sheet">
+      <header class="sheet-head">
+        <p class="eyebrow" id="prompt-kicker">Hour 1</p>
+        <h2 id="prompt-title">Hourly check-in</h2>
+        <p class="sheet-sub">Four quick answers. Your boss will see these in the end-of-day summary.</p>
+      </header>
+      <form id="prompt-form" class="sheet-body" novalidate>
+        <label class="field">
+          <span>What did you accomplish this hour?</span>
+          <textarea id="q-accomplished" required rows="3" maxlength="800" placeholder="Tickets closed, calls made, pages written…"></textarea>
+        </label>
+        <label class="field">
+          <span>What is your goal for the next hour?</span>
+          <textarea id="q-goal" required rows="3" maxlength="800" placeholder="The next concrete outcome…"></textarea>
+        </label>
+        <fieldset class="field">
+          <legend>Rate your performance this hour</legend>
+          <div id="rating-group" class="rating-group" role="radiogroup" aria-label="Performance from 1 to 10">
+            <!-- buttons injected by JS -->
+          </div>
+          <input type="hidden" id="q-rating" value="">
+        </fieldset>
+        <fieldset class="field">
+          <legend>Was the task more complex than first realized?</legend>
+          <div class="yesno">
+            <button type="button" class="yesno-btn" data-complex="no" aria-pressed="false">No</button>
+            <button type="button" class="yesno-btn" data-complex="yes" aria-pressed="false">Yes</button>
+          </div>
+          <input type="hidden" id="q-complex" value="">
+        </fieldset>
+        <label class="field" id="complexity-note-field" hidden>
+          <span>What made it more complex?</span>
+          <textarea id="q-complex-note" rows="3" maxlength="800" placeholder="Scope, blockers, missing info…"></textarea>
+        </label>
+        <p class="form-error" id="prompt-error" hidden></p>
+        <div class="sheet-actions">
+          <button type="button" id="snooze-btn" class="btn btn-ghost">Remind me in 5 min</button>
+          <button type="submit" class="btn btn-accent">Save this hour</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div id="summary-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="summary-title">
+    <div class="modal-backdrop" data-close="summary"></div>
+    <div class="sheet">
+      <header class="sheet-head">
+        <p class="eyebrow" id="summary-kicker">Ready to send</p>
+        <h2 id="summary-title">End-of-day summary</h2>
+        <p class="sheet-sub">Copy, download, or share this text with your manager. It never leaves the device unless you send it.</p>
+      </header>
+      <div class="sheet-body">
+        <label class="field">
+          <span>Summary</span>
+          <textarea id="summary-text" rows="16" readonly></textarea>
+        </label>
+        <div class="sheet-actions stack">
+          <button type="button" id="copy-btn" class="btn btn-accent">Copy summary</button>
+          <button type="button" id="download-btn" class="btn btn-primary">Download .txt</button>
+          <button type="button" id="share-btn" class="btn btn-primary">Share…</button>
+          <button type="button" id="archive-btn" class="btn btn-ghost">Archive today &amp; start a blank day</button>
+          <button type="button" class="btn btn-ghost" data-close="summary">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
